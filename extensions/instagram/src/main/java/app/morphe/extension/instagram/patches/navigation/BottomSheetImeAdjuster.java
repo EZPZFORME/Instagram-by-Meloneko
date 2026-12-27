@@ -89,11 +89,12 @@ final class BottomSheetImeAdjuster {
         }
         int remainingClearance = Math.max(0, Math.min(systemBottomInset,
                 parentBottomInWindow - (decorBottomInWindow - systemBottomInset)));
-        if (currentBottomInset <= remainingClearance) {
+        if (remainingClearance >= systemBottomInset || currentBottomInset <= remainingClearance) {
             return currentBottomInset;
         }
-        int excess = Math.min(systemBottomInset, currentBottomInset - remainingClearance);
-        return Math.max(remainingClearance, currentBottomInset - excess);
+        int alreadyCleared = systemBottomInset - remainingClearance;
+        int excess = Math.min(alreadyCleared, currentBottomInset - remainingClearance);
+        return currentBottomInset - excess;
     }
 
     /**

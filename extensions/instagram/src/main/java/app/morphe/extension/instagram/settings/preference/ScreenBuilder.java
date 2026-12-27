@@ -2048,8 +2048,7 @@ public class ScreenBuilder {
     private Preference cornerRadiusPresetPreference(String title, StringSetting setting, Runnable onChanged) {
         Preference pref = helper.listPreference(title, str("piko_rounded_corner_radius_desc"), setting);
         pref.setOnPreferenceChangeListener((preference, newValue) -> {
-            helper.setValue(preference, newValue);
-            SharedPref.setStringPref(setting.key, String.valueOf(newValue));
+            if (!helper.setValue(preference, newValue)) return false;
             if (onChanged != null) onChanged.run();
             return true;
         });
