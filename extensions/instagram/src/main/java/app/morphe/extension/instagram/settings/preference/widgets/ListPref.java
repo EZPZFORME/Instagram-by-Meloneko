@@ -117,6 +117,11 @@ public class ListPref extends ListPreference {
             } else if (Settings.INSTANTS_TRANSCODE_FRAME_RATE.key.equals(key)) {
                 entries = ResourceUtils.getStringArray("piko_array_instants_transcode_frame_rate");
                 entriesValues = ResourceUtils.getStringArray("piko_array_instants_transcode_frame_rate_val");
+            } else if (Settings.ROUNDED_POST_CORNER_RADIUS.key.equals(key)
+                    || Settings.ROUNDED_STORY_CORNER_RADIUS.key.equals(key)
+                    || Settings.ROUNDED_REEL_CORNER_RADIUS.key.equals(key)) {
+                entries = ResourceUtils.getStringArray("piko_array_rounded_corner_radius");
+                entriesValues = ResourceUtils.getStringArray("piko_array_rounded_corner_radius_val");
             } else if (key == Settings.CHANGE_LIKE_ANIMATION.key) {
                 entries = ResourceUtils.getStringArray("piko_array_change_like_animation");
                 entriesValues = ResourceUtils.getStringArray("piko_array_change_like_animation_val");

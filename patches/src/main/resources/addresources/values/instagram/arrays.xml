@@ -579,4 +579,15 @@
         <item>30</item>
         <item>60</item>
     </string-array>
+
+    <string-array name="piko_array_rounded_corner_radius">
+        <item>Light (16 dp)</item>
+        <item>Medium (24 dp)</item>
+        <item>High (30 dp)</item>
+    </string-array>
+    <string-array name="piko_array_rounded_corner_radius_val">
+        <item>16</item>
+        <item>24</item>
+        <item>30</item>
+    </string-array>
 </resources>

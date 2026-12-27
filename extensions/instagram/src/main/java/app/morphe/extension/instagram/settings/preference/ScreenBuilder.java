@@ -31,6 +31,7 @@ import app.morphe.extension.instagram.patches.feed.rounded.RoundedCorners;
 import app.morphe.extension.instagram.patches.feed.rounded.StoryCorners;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.BooleanSetting;
+import app.morphe.extension.instagram.settings.StringSetting;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.preference.fragments.FragmentHook;
 import app.morphe.extension.instagram.settings.preference.widgets.*;
@@ -1327,8 +1328,7 @@ public class ScreenBuilder {
             );
             addPreference(
                     helper.availableWhen(
-                            new CornerRadiusPreference(
-                                    context,
+                            cornerRadiusPresetPreference(
                                     str("piko_rounded_post_corner_radius"),
                                     Settings.ROUNDED_POST_CORNER_RADIUS,
                                     RoundedCorners::refreshRadius
@@ -1406,8 +1406,7 @@ public class ScreenBuilder {
                     Settings.ROUNDED_REEL_CORNERS
             ));
             addPreference(helper.availableWhen(
-                    new CornerRadiusPreference(
-                            context,
+                    cornerRadiusPresetPreference(
                             str("piko_rounded_reel_corner_radius"),
                             Settings.ROUNDED_REEL_CORNER_RADIUS,
                             ReelCorners::refreshRadius
@@ -1953,8 +1952,7 @@ public class ScreenBuilder {
             );
             addPreference(
                     helper.availableWhen(
-                            new CornerRadiusPreference(
-                                    context,
+                            cornerRadiusPresetPreference(
                                     str("piko_rounded_story_corner_radius"),
                                     Settings.ROUNDED_STORY_CORNER_RADIUS,
                                     StoryCorners::refreshRadius
@@ -2047,6 +2045,16 @@ public class ScreenBuilder {
         }
     }
 
+    private Preference cornerRadiusPresetPreference(String title, StringSetting setting, Runnable onChanged) {
+        Preference pref = helper.listPreference(title, str("piko_rounded_corner_radius_desc"), setting);
+        pref.setOnPreferenceChangeListener((preference, newValue) -> {
+            if (!helper.setValue(preference, newValue)) return false;
+            if (onChanged != null) onChanged.run();
+            return true;
+        });
+        return pref;
+    }
+
     private void addHomeCategory(PreferenceCategory section, String key) {
         addPreference(section, helper.categoryPreference(
                 str(FragmentHook.titleKeyForFragment(key)), "", key));
@@ -2088,6 +2096,13 @@ public class ScreenBuilder {
             if (download) addHomeCategory(section, Constants.PIKO_FRAGMENT_DOWNLOAD_MEDIA);
         }
 
+        if (appearance || navigation) {
+            PreferenceCategory section = addCategory(str("piko_section_appearance"));
+            if (appearance) addHomeCategory(section, Constants.PIKO_FRAGMENT_APPEARANCE);
+            addHomeCategory(section, Constants.PIKO_FRAGMENT_ACTION_BAR);
+            if (navigation) addHomeCategory(section, Constants.PIKO_FRAGMENT_NAV_BTNS);
+        }
+
         if (filter || distraction || ghost || security) {
             PreferenceCategory section = addCategory(str("piko_section_privacy"));
             if (filter) addHomeCategory(section, Constants.PIKO_FRAGMENT_FILTER_CONTENT);
@@ -2096,18 +2111,11 @@ public class ScreenBuilder {
             if (security) addHomeCategory(section, Constants.PIKO_FRAGMENT_SECURITY);
         }
 
-        PreferenceCategory app = addCategory(str("piko_section_app"));
-        addHomeCategory(app, Constants.PIKO_FRAGMENT_ABOUT);
-
         PreferenceCategory extras = addCategory(str("piko_section_extras"));
         addHomeCategory(extras, Constants.PIKO_FRAGMENT_LOCAL_PLUS);
         if (developer) addHomeCategory(extras, Constants.PIKO_FRAGMENT_DEV_OPTIONS);
 
-        if (appearance || navigation) {
-            PreferenceCategory section = addCategory(str("piko_section_appearance"));
-            if (appearance) addHomeCategory(section, Constants.PIKO_FRAGMENT_APPEARANCE);
-            addHomeCategory(section, Constants.PIKO_FRAGMENT_ACTION_BAR);
-            if (navigation) addHomeCategory(section, Constants.PIKO_FRAGMENT_NAV_BTNS);
-        }
+        PreferenceCategory app = addCategory(str("piko_section_app"));
+        addHomeCategory(app, Constants.PIKO_FRAGMENT_ABOUT);
     }
 }
