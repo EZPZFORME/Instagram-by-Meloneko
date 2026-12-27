@@ -39,10 +39,12 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableField
+import java.util.logging.Logger
 
 private const val REEL_VIEWER = "Linstagram/features/stories/fragment/ReelViewerFragment;"
 private const val REEL_ITEM = "Lcom/instagram/model/reels/ReelItem;"
 private const val STORY_BUTTON_EXTENSION_CLASS = "${PATCHES_DESCRIPTOR}/story/StoryButton;"
+private val storyMenuLog = Logger.getLogger("app.crimera.patches.instagram.story.menu")
 
 private object OtherStoryMenuFingerprint : Fingerprint(
     classFingerprint = SelfStoryAddStoryButtonFingerprint,
@@ -206,13 +208,15 @@ private fun patchStoryMenuIcons() {
     val iconField = iconIput.getReference<FieldReference>()
         ?: throw PatchException("Expected story menu row icon field reference")
     val rowRegister = (iconIput as TwoRegisterInstruction).registerB
+    val titleParameterRegister = parameterStart + 4
+    val iconResultRegister = parameterStart + 7
     newRow.method.addInstructions(
         iconIputIndex + 1,
         """
-        invoke-static {v${parameterStart + 4}}, $STORY_BUTTON_EXTENSION_CLASS->storyMenuIcon(Ljava/lang/String;)I
-        move-result v0
-        if-eqz v0, :piko_story_icon_keep
-        iput v0, v$rowRegister, $iconField
+        invoke-static/range {v$titleParameterRegister .. v$titleParameterRegister}, $STORY_BUTTON_EXTENSION_CLASS->storyMenuIcon(Ljava/lang/String;)I
+        move-result v$iconResultRegister
+        if-eqz v$iconResultRegister, :piko_story_icon_keep
+        iput v$iconResultRegister, v$rowRegister, $iconField
         :piko_story_icon_keep
         """.trimIndent(),
     )
@@ -230,13 +234,19 @@ private fun patchStoryMenuIcons() {
     ).match()
     val constructorReturn = titleConstructor.method.instructions.indexOfLast { it.opcode == Opcode.RETURN_VOID }
     if (constructorReturn < 0) throw PatchException("Expected story menu row constructor return")
+    val constructorImplementation = titleConstructor.method.implementation
+        ?: throw PatchException("Expected story menu row constructor implementation")
+    val constructorParameterStart = constructorImplementation.registerCount -
+        (titleConstructor.method.parameterTypes.size + 1)
+    val constructorTitleRegister = constructorParameterStart + 2
+    val constructorIconResultRegister = constructorParameterStart + 4
     titleConstructor.method.addInstructions(
         constructorReturn,
         """
-        invoke-static {p2}, $STORY_BUTTON_EXTENSION_CLASS->storyMenuIcon(Ljava/lang/String;)I
-        move-result v0
-        if-eqz v0, :piko_story_icon_keep
-        iput v0, p0, $iconField
+        invoke-static/range {v$constructorTitleRegister .. v$constructorTitleRegister}, $STORY_BUTTON_EXTENSION_CLASS->storyMenuIcon(Ljava/lang/String;)I
+        move-result v$constructorIconResultRegister
+        if-eqz v$constructorIconResultRegister, :piko_story_icon_keep
+        iput v$constructorIconResultRegister, v$constructorParameterStart, $iconField
         :piko_story_icon_keep
         """.trimIndent(),
     )
@@ -257,18 +267,25 @@ private fun patchStoryMenuIcons() {
         throw PatchException("Expected story menu option analytics call")
     }
     val titleRegister = analyticsInstructions[optionCallIndex].registersUsed.last()
-    val optionRegister = (analyticsInstructions[optionCallIndex + 1] as? OneRegisterInstruction)?.registerA
+    val optionResultInstruction = analyticsInstructions.getOrNull(optionCallIndex + 1)
+    if (optionResultInstruction?.opcode != Opcode.MOVE_RESULT_OBJECT) {
+        throw PatchException("Expected story menu option result instruction")
+    }
+    val optionRegister = (optionResultInstruction as? OneRegisterInstruction)?.registerA
         ?: throw PatchException("Expected story menu option result register")
+    if (optionRegister != titleRegister + 1) {
+        throw PatchException("Expected consecutive story menu option registers")
+    }
     analyticsLoop.method.addInstructions(
         optionCallIndex + 2,
-        "invoke-static {v$titleRegister, v$optionRegister}, $STORY_BUTTON_EXTENSION_CLASS->registerMenuTitle(Ljava/lang/String;Ljava/lang/String;)V",
+        "invoke-static/range {v$titleRegister .. v$optionRegister}, $STORY_BUTTON_EXTENSION_CLASS->registerMenuTitle(Ljava/lang/String;Ljava/lang/String;)V",
     )
 
     val rowIconMethod = StoryMenuRowIconFingerprint.match()
     rowIconMethod.method.addInstructions(
         0,
         """
-        invoke-static {p1}, $STORY_BUTTON_EXTENSION_CLASS->storyMenuIcon(Ljava/lang/CharSequence;)I
+        invoke-static/range {p1 .. p1}, $STORY_BUTTON_EXTENSION_CLASS->storyMenuIcon(Ljava/lang/CharSequence;)I
         move-result v0
         if-eqz v0, :piko_story_row_icon_continue
         return v0
@@ -288,7 +305,7 @@ private fun patchStoryMenuIcons() {
         ?: throw PatchException("Expected story menu QR title register")
     qrMethod.method.addInstructions(
         qrTitleReadIndex + 1,
-        "invoke-static {v$qrTitleRegister}, $STORY_BUTTON_EXTENSION_CLASS->registerQrMenuTitle(Ljava/lang/String;)V",
+        "invoke-static/range {v$qrTitleRegister .. v$qrTitleRegister}, $STORY_BUTTON_EXTENSION_CLASS->registerQrMenuTitle(Ljava/lang/String;)V",
     )
 }
 
@@ -301,7 +318,11 @@ val handleStoryButtonPatch =
         execute {
 
             patchStoryDialogPlayback()
-            patchStoryMenuIcons()
+            try {
+                patchStoryMenuIcons()
+            } catch (failure: PatchException) {
+                storyMenuLog.warning("Skipping story menu icons: ${failure.message}")
+            }
             copyResources(
                 "instagram/settings",
                 ResourceGroup(
