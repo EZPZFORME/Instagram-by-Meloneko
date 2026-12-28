@@ -275,6 +275,8 @@
     <string name="piko_glass_extra_headers_desc">Adds glass icon circles and cleaner dividers to Profile, DM Inbox, and Notifications headers</string>
     <string name="piko_glass_dm_thread">Glass DM chat thread</string>
     <string name="piko_glass_dm_thread_desc">Turns DM conversation composer bars and header action buttons into frosted glass</string>
+    <string name="piko_stories_thicker_progress_bar">Thicker story progress bar</string>
+    <string name="piko_stories_thicker_progress_bar_desc">Makes the Story viewer progress indicators thicker</string>
     <string name="piko_glass_story_bar">Glass Story reply bar &amp; controls</string>
     <string name="piko_glass_story_bar_desc">Turns the Story reply field into blurred frosted glass and adds glass discs to Story buttons</string>
     <string name="piko_glass_feed_pills">Glass feed &amp; carousel badges</string>
