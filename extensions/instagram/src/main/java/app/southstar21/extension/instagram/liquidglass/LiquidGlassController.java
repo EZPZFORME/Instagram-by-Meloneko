@@ -656,31 +656,20 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         enforceFloating();
     }
 
-    /** Keeps what Instagram pins to a page's bottom corner clear of the bar and its blur. */
+    /** Keeps what Instagram pins to a page's bottom corner clear of the resting pill bar. */
     private void enforceFloating() {
         if (instants == null) return;
+        ViewGroup parent = (ViewGroup) bar.getParent();
+        if (relaidOut || bar.isLayoutRequested() || (parent != null && parent.isLayoutRequested())) {
+            return;
+        }
         int limit = FloatingAboveBar.NO_LIMIT;
-        // The blur stays put while Hide slides the bar, so pinned views stay above it too.
-        if (barShownForLayout()) {
-            // Where the blur above the pill starts, in layout positions (the bar shrinking while
-            // scrolling mustn't move what sits above it); a little into its faint top edge.
-            ViewGroup parent = (ViewGroup) bar.getParent();
+        if (barShownForLayout() && parent != null) {
             parent.getLocationInWindow(location);
-            // Only while the blur is shown and laid out: under the solid bar it's always gone,
-            // never laid out, and its top of 0 lifted the stack to the top of the screen.
-            boolean blurLaidOut = bottomBlur != null && bottomBlur.getVisibility() == View.VISIBLE
-                    && bottomBlur.getHeight() > 0;
-            // The lip is under the pill. Stop the stack at the bar's top (the 8dp added below
-            // would otherwise sink into it), not at the lip, or it would sit under the bar.
-            int top;
-            if (bottomBlur != null && bottomBlur.getVisibility() == View.VISIBLE && bottomBlur.edgeOnly()) {
-                top = bar.getTop() - dp(8);
-            } else if (blurLaidOut) {
-                top = bottomBlur.getTop();
-            } else {
-                top = bar.getTop() - dp(36);
-            }
-            limit = location[1] + top + dp(8);
+            float pillTop = glass != null ? glass.getFullPill().top : 0f;
+            // Clamp flush to the resting pill's top edge without adding extra upward padding;
+            // Instants already carries its own bottom inset inside its wrapper.
+            limit = location[1] + bar.getTop() + Math.round(pillTop);
         }
         if (instants.enforce(limit)) relaidOut = true;
     }
