@@ -31,6 +31,8 @@ public final class StoryViewerUiRefresh {
     private static final float THICKER_PROGRESS_SCALE = 2.5f;
     private static final WeakHashMap<Activity, Watcher> watchers = new WeakHashMap<>();
     private static final WeakHashMap<View, Boolean> progressBars = new WeakHashMap<>();
+    private static final WeakHashMap<View, float[]> originalScales = new WeakHashMap<>();
+    private static final WeakHashMap<ViewGroup, boolean[]> originalClips = new WeakHashMap<>();
     private static boolean registered;
 
     private StoryViewerUiRefresh() {
@@ -75,22 +77,46 @@ public final class StoryViewerUiRefresh {
             enabled = SharedPref.getBooleanPref(Settings.STORIES_THICKER_PROGRESS_BAR);
         } catch (Throwable ignored) {
         }
-        for (View view : new ArrayList<>(progressBars.keySet())) {
-            if (view == null) continue;
-            if (enabled) {
+        if (enabled) {
+            for (View view : new ArrayList<>(progressBars.keySet())) {
+                if (view == null) continue;
+                if (!originalScales.containsKey(view)) {
+                    originalScales.put(view, new float[]{view.getScaleX(), view.getScaleY()});
+                }
                 unclipParents(view);
                 if (view.getScaleX() != 1f) view.setScaleX(1f);
                 if (view.getScaleY() != THICKER_PROGRESS_SCALE) view.setScaleY(THICKER_PROGRESS_SCALE);
-            } else {
-                if (view.getScaleX() != 1f) view.setScaleX(1f);
-                if (view.getScaleY() != 1f) view.setScaleY(1f);
             }
+        } else {
+            for (View view : new ArrayList<>(originalScales.keySet())) {
+                if (view != null) {
+                    float[] scales = originalScales.get(view);
+                    if (scales != null) {
+                        view.setScaleX(scales[0]);
+                        view.setScaleY(scales[1]);
+                    }
+                }
+            }
+            originalScales.clear();
+            for (ViewGroup group : new ArrayList<>(originalClips.keySet())) {
+                if (group != null) {
+                    boolean[] clips = originalClips.get(group);
+                    if (clips != null) {
+                        group.setClipChildren(clips[0]);
+                        group.setClipToPadding(clips[1]);
+                    }
+                }
+            }
+            originalClips.clear();
         }
     }
 
     private static void unclipParents(View view) {
         for (ViewParent parent = view.getParent(); parent instanceof ViewGroup; parent = parent.getParent()) {
             ViewGroup group = (ViewGroup) parent;
+            if (!originalClips.containsKey(group)) {
+                originalClips.put(group, new boolean[]{group.getClipChildren(), group.getClipToPadding()});
+            }
             if (group.getClipChildren()) group.setClipChildren(false);
             if (group.getClipToPadding()) group.setClipToPadding(false);
         }
@@ -124,9 +150,10 @@ public final class StoryViewerUiRefresh {
             View decor = decorRef.get();
             if (activity == null || decor == null || activity.isDestroyed()) return true;
             try {
+                if (SharedPref.getBooleanPref(Settings.STORIES_THICKER_PROGRESS_BAR)) {
+                    findProgressBar(decor, 0);
+                }
                 updateProgressBars();
-                if (!SharedPref.getBooleanPref(Settings.STORIES_THICKER_PROGRESS_BAR)) return true;
-                findProgressBar(decor, 0);
             } catch (Throwable ignored) {
             }
             return true;
