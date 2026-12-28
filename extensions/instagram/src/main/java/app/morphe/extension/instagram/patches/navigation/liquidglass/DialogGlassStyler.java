@@ -346,7 +346,7 @@ public final class DialogGlassStyler {
     @SuppressLint("NewApi")
     public static void attachSettingsPillBlur(FrameLayout page, View body, View pillView) {
         if (page == null || body == null || pillView == null || !LiquidGlassNavBar.effectsActive()) return;
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || LiquidGlassNavBar.solid()) return;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
         if (!(pillView.getBackground() instanceof FrostedPillDrawable)) return;
 
         float density = pillView.getResources().getDisplayMetrics().density;
@@ -429,7 +429,7 @@ public final class DialogGlassStyler {
 
         boolean needsUpdate() {
             if (toolbar.getWidth() <= 0 || toolbar.getHeight() <= 0) return false;
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || LiquidGlassNavBar.solid()) return false;
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false;
             return blurNode == null || !blurNode.hasDisplayList()
                     || lastW != toolbar.getWidth() || lastH != toolbar.getHeight()
                     || body.isDirty();
@@ -482,7 +482,6 @@ public final class DialogGlassStyler {
                 fadePaint.setShader(scrimGrad);
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                    && !LiquidGlassNavBar.solid()
                     && blurNode != null && blurNode.hasDisplayList()
                     && canvas.isHardwareAccelerated()) {
                 int save = canvas.save();

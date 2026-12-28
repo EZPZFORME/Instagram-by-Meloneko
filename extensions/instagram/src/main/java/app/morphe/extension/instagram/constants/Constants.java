@@ -67,6 +67,7 @@ public class Constants {
     public static final String PIKO_FRAGMENT_INSTANTS = "piko_frag_instants";
     public static final String PIKO_FRAGMENT_FONT = "piko_frag_font";
     public static final String PIKO_FRAGMENT_GLASS_NAVIGATION_BAR = "piko_frag_glass_navigation_bar";
+    public static final String PIKO_FRAGMENT_GLASS_EXTRAS = "piko_frag_glass_extras";
     public static final String PIKO_FRAGMENT_SECURITY = "piko_frag_security";
 
     public static void load() {
