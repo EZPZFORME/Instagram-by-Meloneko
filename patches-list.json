@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.2.0-dev.8",
+  "version": "0.2.0-dev.9",
   "patches": [
     {
       "name": "Add settings",
@@ -1161,7 +1161,7 @@
     },
     {
       "name": "Glass navigation bar",
-      "description": "Turns the bottom tab bar into a floating iOS 26 style Liquid Glass pill with live blur, edge refraction, header blur, Reels frosted strip, and glass sheets. Enable in Meloneko settings > Appearance.",
+      "description": "Uses unmodified southstar21 Liquid Glass navigation bar, headers, Reels, chats, and Glass Garage/Studio, plus Melo's extra Glass menus and screens. Enable in Meloneko settings > Appearance.",
       "default": true,
       "category": null,
       "compatiblePackages": [
