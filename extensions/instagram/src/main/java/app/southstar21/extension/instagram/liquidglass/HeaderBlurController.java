@@ -229,9 +229,19 @@ final class HeaderBlurController {
      * Instagram sets later become the new base.
      */
     private static final class TopShift {
+        private static final int MAX_CONSECUTIVE_REVERTS = 3;
+        private static final long REVERT_WINDOW_MS = 250L;
+
         final WeakReference<View> container, list;
         private int baseMargin, basePadding;
         private int appliedMargin = Integer.MIN_VALUE, appliedPadding = Integer.MIN_VALUE;
+        private int lastInset = Integer.MIN_VALUE;
+        private long lastAppliedAt;
+        private boolean hasApplied;
+        private int revertStreak;
+        private boolean backedOff;
+        private int backedOffInset = Integer.MIN_VALUE;
+        private View.OnLayoutChangeListener pendingKeep;
 
         TopShift(View container, View list) {
             this.container = new WeakReference<>(container);
@@ -243,36 +253,95 @@ final class HeaderBlurController {
             View c = container.get();
             View l = list.get();
             if (c == null || l == null || !(c.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return false;
+            if (backedOff) {
+                if (inset == backedOffInset) return false;
+                backedOff = false;
+                backedOffInset = Integer.MIN_VALUE;
+                hasApplied = false;
+                revertStreak = 0;
+                if (inset == 0) {
+                    appliedMargin = Integer.MIN_VALUE;
+                    appliedPadding = Integer.MIN_VALUE;
+                    return false;
+                }
+            }
             ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) c.getLayoutParams();
-            if (lp.topMargin != appliedMargin) baseMargin = lp.topMargin;
-            if (l.getPaddingTop() != appliedPadding) basePadding = l.getPaddingTop();
+            int curMargin = lp.topMargin;
+            int curPadding = l.getPaddingTop();
+            if (curMargin != appliedMargin) baseMargin = curMargin;
+            if (curPadding != appliedPadding) basePadding = curPadding;
             int margin = baseMargin - inset;
             int padding = basePadding + inset;
+            if (curPadding == padding && curMargin == margin) {
+                appliedMargin = margin;
+                appliedPadding = padding;
+                if (inset == 0) {
+                    hasApplied = false;
+                    lastInset = 0;
+                }
+                revertStreak = 0;
+                return false;
+            }
+            long now = SystemClock.uptimeMillis();
+            if (inset != 0 && hasApplied && inset == lastInset && now - lastAppliedAt <= REVERT_WINDOW_MS) {
+                revertStreak++;
+                if (revertStreak >= MAX_CONSECUTIVE_REVERTS) {
+                    clearPendingKeep(l);
+                    // Only roll back the side that still holds our value; leave Instagram's alone.
+                    if (curMargin == appliedMargin && curMargin != baseMargin) {
+                        lp.topMargin = baseMargin;
+                        c.setLayoutParams(lp);
+                    }
+                    if (curPadding == appliedPadding && curPadding != basePadding) {
+                        l.setPadding(l.getPaddingLeft(), basePadding, l.getPaddingRight(), l.getPaddingBottom());
+                    }
+                    appliedMargin = Integer.MIN_VALUE;
+                    appliedPadding = Integer.MIN_VALUE;
+                    hasApplied = false;
+                    revertStreak = 0;
+                    backedOff = true;
+                    backedOffInset = inset;
+                    return false;
+                }
+            } else {
+                revertStreak = 0;
+            }
             appliedMargin = margin;
             appliedPadding = padding;
-            if (l.getPaddingTop() == padding && lp.topMargin == margin) return false;
+            lastInset = inset;
+            lastAppliedAt = now;
+            hasApplied = inset != 0;
             // A list keeps its items' coordinates across a padding change, which scrolls it by the
             // difference. Note how far the first item sits below the list's padding and scroll it
             // back there once the list has been laid out again.
             View anchor = l instanceof ViewGroup && ((ViewGroup) l).getChildCount() > 0
                     ? ((ViewGroup) l).getChildAt(0) : null;
             if (anchor != null) keepInPlace(l, anchor);
-            if (l.getPaddingTop() != padding) {
+            if (curPadding != padding) {
                 l.setPadding(l.getPaddingLeft(), padding, l.getPaddingRight(), l.getPaddingBottom());
             }
-            if (lp.topMargin != margin) {
+            if (curMargin != margin) {
                 lp.topMargin = margin;
                 c.setLayoutParams(lp);
             }
             return true;
         }
 
-        private static void keepInPlace(View list, View anchor) {
+        private void clearPendingKeep(View list) {
+            if (pendingKeep != null) {
+                list.removeOnLayoutChangeListener(pendingKeep);
+                pendingKeep = null;
+            }
+        }
+
+        private void keepInPlace(View list, View anchor) {
+            clearPendingKeep(list);
             final int before = anchor.getTop() - list.getPaddingTop();
-            list.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            View.OnLayoutChangeListener listener = new View.OnLayoutChangeListener() {
                 @Override
                 public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
                     v.removeOnLayoutChangeListener(this);
+                    if (pendingKeep == this) pendingKeep = null;
                     // Scroll after this layout pass has finished positioning the items.
                     v.post(() -> {
                         if (!v.isAttachedToWindow() || !(v instanceof ViewGroup)) return;
@@ -288,7 +357,9 @@ final class HeaderBlurController {
                         if (drift != 0) v.scrollBy(0, drift);
                     });
                 }
-            });
+            };
+            pendingKeep = listener;
+            list.addOnLayoutChangeListener(listener);
         }
     }
 
