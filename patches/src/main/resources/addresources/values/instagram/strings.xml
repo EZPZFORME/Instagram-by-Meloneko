@@ -225,6 +225,14 @@
     <string name="piko_glass_navigation_bar_desc">Turns the bottom bar into a floating iOS 26 Liquid Glass pill with live blur, refraction, and drag-to-switch gestures</string>
     <string name="piko_glass_navigation_bar_customize">Customize Liquid Glass</string>
     <string name="piko_glass_navigation_bar_customize_desc">Behavior, Reels, headers, sheets, blur, refraction, tint, and pill dimensions</string>
+    <string name="piko_glass_cat_ss21">Liquid Glass</string>
+    <string name="piko_glass_open_garage">Open Glass Garage</string>
+    <string name="piko_glass_open_garage_desc">Full live Liquid Glass bar editor and presets</string>
+    <string name="piko_glass_open_studio">Open Glass Studio</string>
+    <string name="piko_glass_open_studio_desc">Editor for headers, Reels, bottom blur, and screen edges</string>
+    <string name="piko_glass_extras_panel">Meloneko extra glass</string>
+    <string name="piko_glass_extras_panel_desc">Share sheet, comments, DM threads, Stories, search bars, and extra headers</string>
+    <string name="piko_glass_cat_melo_extras">Extra glass menus &amp; screens</string>
     <string name="piko_glass_cat_behavior">Behavior</string>
     <string name="piko_glass_cat_effects">Header, Reels &amp; sheets</string>
     <string name="piko_glass_cat_look">Glass look &amp; shape</string>
@@ -245,8 +253,8 @@
     <string name="piko_glass_blur_videos_desc">Selects Instagram\'s TextureView player so feed and Reels videos blur under the glass</string>
     <string name="piko_glass_bottom_blur">Bottom edge blur</string>
     <string name="piko_glass_bottom_blur_desc">Soft progressive blur behind and around the floating pill bar</string>
-    <string name="piko_glass_effects">Liquid Glass elsewhere</string>
-    <string name="piko_glass_effects_desc">Applies iOS 26 glass to Home and Explore headers, Reels, share menu, and comments</string>
+    <string name="piko_glass_effects">Melo extra glass</string>
+    <string name="piko_glass_effects_desc">Applies Melo\'s extra glass to dialogs, Settings screens, DM threads, Stories, and secondary headers</string>
     <string name="piko_glass_header_blur">Header blur</string>
     <string name="piko_glass_header_blur_desc">Soft progressive blur behind Home and Explore top headers</string>
     <string name="piko_glass_header_buttons">Glass header buttons</string>
