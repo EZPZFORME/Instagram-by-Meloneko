@@ -173,9 +173,19 @@ final class HeaderBlurController {
      * Instagram sets later become the new base.
      */
     private static final class TopShift {
+        private static final int MAX_CONSECUTIVE_REVERTS = 3;
+        private static final long REVERT_WINDOW_MS = 250L;
+
         final WeakReference<View> container, list;
         private int baseMargin, basePadding;
         private int appliedMargin = Integer.MIN_VALUE, appliedPadding = Integer.MIN_VALUE;
+        private int lastInset = Integer.MIN_VALUE;
+        private long lastAppliedAt;
+        private boolean hasApplied;
+        private int revertStreak;
+        private boolean backedOff;
+        private int backedOffInset = Integer.MIN_VALUE;
+        private WeakReference<View.OnLayoutChangeListener> pendingKeep;
 
         TopShift(View container, View list) {
             this.container = new WeakReference<>(container);
@@ -192,15 +202,67 @@ final class HeaderBlurController {
             View c = container.get();
             View l = list.get();
             if (c == null || l == null || !(c.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return false;
+            if (backedOff) {
+                if (inset == backedOffInset) return false;
+                backedOff = false;
+                backedOffInset = Integer.MIN_VALUE;
+                hasApplied = false;
+                revertStreak = 0;
+                if (inset == 0) {
+                    appliedMargin = Integer.MIN_VALUE;
+                    appliedPadding = Integer.MIN_VALUE;
+                    return false;
+                }
+            }
             ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) c.getLayoutParams();
-            if (lp.topMargin != appliedMargin) baseMargin = lp.topMargin;
-            if (l.getPaddingTop() != appliedPadding) basePadding = l.getPaddingTop();
+            int curMargin = lp.topMargin;
             int oldPadding = l.getPaddingTop();
+            if (curMargin != appliedMargin) baseMargin = curMargin;
+            if (oldPadding != appliedPadding) basePadding = oldPadding;
             int margin = baseMargin - inset;
             int padding = basePadding + inset;
+            if (oldPadding == padding && curMargin == margin) {
+                appliedMargin = margin;
+                appliedPadding = padding;
+                if (inset == 0) {
+                    hasApplied = false;
+                    lastInset = 0;
+                }
+                revertStreak = 0;
+                return false;
+            }
+            long now = SystemClock.uptimeMillis();
+            if (inset != 0 && hasApplied && inset == lastInset && now - lastAppliedAt <= REVERT_WINDOW_MS) {
+                revertStreak++;
+                if (revertStreak >= MAX_CONSECUTIVE_REVERTS) {
+                    clearPendingKeep(l);
+                    boolean rolledBack = false;
+                    // Only roll back the side that still holds our value; leave Instagram's alone.
+                    if (curMargin == appliedMargin && curMargin != baseMargin) {
+                        lp.topMargin = baseMargin;
+                        c.setLayoutParams(lp);
+                        rolledBack = true;
+                    }
+                    if (oldPadding == appliedPadding && oldPadding != basePadding) {
+                        l.setPadding(l.getPaddingLeft(), basePadding, l.getPaddingRight(), l.getPaddingBottom());
+                        rolledBack = true;
+                    }
+                    appliedMargin = Integer.MIN_VALUE;
+                    appliedPadding = Integer.MIN_VALUE;
+                    hasApplied = false;
+                    revertStreak = 0;
+                    backedOff = true;
+                    backedOffInset = inset;
+                    return rolledBack;
+                }
+            } else {
+                revertStreak = 0;
+            }
             appliedMargin = margin;
             appliedPadding = padding;
-            if (oldPadding == padding && lp.topMargin == margin) return false;
+            lastInset = inset;
+            lastAppliedAt = now;
+            hasApplied = inset != 0;
             // Measure anchor offset in list-local coordinates so container topMargin (-delta) and
             // list paddingTop (+delta) cancel out cleanly without window-translation drift.
             int delta = padding - oldPadding;
@@ -217,24 +279,35 @@ final class HeaderBlurController {
             if (oldPadding != padding) {
                 l.setPadding(l.getPaddingLeft(), padding, l.getPaddingRight(), l.getPaddingBottom());
             }
-            if (lp.topMargin != margin) {
+            if (curMargin != margin) {
                 lp.topMargin = margin;
                 c.setLayoutParams(lp);
             }
             return true;
         }
 
-        private static void keepInPlace(View list, View anchor, int delta, int targetPadding, boolean wasScrolled) {
+        private void clearPendingKeep(View list) {
+            View.OnLayoutChangeListener listener = pendingKeep != null ? pendingKeep.get() : null;
+            if (listener != null) {
+                list.removeOnLayoutChangeListener(listener);
+            }
+            pendingKeep = null;
+        }
+
+        private void keepInPlace(View list, View anchor, int delta, int targetPadding, boolean wasScrolled) {
+            clearPendingKeep(list);
+            final WeakReference<View> anchorRef = new WeakReference<>(anchor);
             final int desiredLocalTop = anchor.getTop() + delta;
-            list.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            View.OnLayoutChangeListener listener = new View.OnLayoutChangeListener() {
                 @Override
                 public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
                     v.removeOnLayoutChangeListener(this);
+                    if (pendingKeep != null && pendingKeep.get() == this) pendingKeep = null;
                     // Scroll after this layout pass has finished positioning the items.
                     v.post(() -> {
                         if (!v.isAttachedToWindow() || v.getPaddingTop() != targetPadding) return;
-                        View target = anchor;
-                        if (target.getParent() != v) {
+                        View target = anchorRef.get();
+                        if (target == null || target.getParent() != v) {
                             // Story return / adapter updates can replace item 0 while starting at top.
                             if (wasScrolled || !(v instanceof ViewGroup) || ((ViewGroup) v).getChildCount() == 0) {
                                 return;
@@ -245,7 +318,9 @@ final class HeaderBlurController {
                         if (drift != 0) v.scrollBy(0, drift);
                     });
                 }
-            });
+            };
+            pendingKeep = new WeakReference<>(listener);
+            list.addOnLayoutChangeListener(listener);
         }
 
         /**
@@ -253,12 +328,14 @@ final class HeaderBlurController {
          * MainFeedFragment after closing a Story), RecyclerView state restoration can still anchor
          * item 0 at local top=0. Correct that single-inset offset once children appear.
          */
-        private static void keepInitialTop(View list, int targetPadding) {
-            list.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+        private void keepInitialTop(View list, int targetPadding) {
+            clearPendingKeep(list);
+            View.OnLayoutChangeListener listener = new View.OnLayoutChangeListener() {
                 @Override
                 public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
                     if (!(v instanceof ViewGroup) || ((ViewGroup) v).getChildCount() == 0) return;
                     v.removeOnLayoutChangeListener(this);
+                    if (pendingKeep != null && pendingKeep.get() == this) pendingKeep = null;
                     v.post(() -> {
                         if (!v.isAttachedToWindow() || v.getPaddingTop() != targetPadding) return;
                         if (!(v instanceof ViewGroup) || ((ViewGroup) v).getChildCount() == 0) return;
@@ -269,7 +346,9 @@ final class HeaderBlurController {
                         }
                     });
                 }
-            });
+            };
+            pendingKeep = new WeakReference<>(listener);
+            list.addOnLayoutChangeListener(listener);
         }
 
         static boolean shouldCompensateInitialTop(int firstChildTop, int scrollOffset, int targetPadding) {

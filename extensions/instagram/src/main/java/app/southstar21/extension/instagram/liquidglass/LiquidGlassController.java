@@ -95,8 +95,10 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     /** This pre-draw changed a size or margin, so the frame about to be drawn is stale. */
     private boolean relaidOut;
     private int skippedFrames;
+    private int relaidStreak;
     private boolean barWasShown = true;
     private static final int MAX_SKIPPED_FRAMES = 2;
+    private static final int MAX_RELAID_STREAK = 6;
     /** The selected tab last frame, to notice a page switch. */
     private View lastTab;
     /** After a page switch, the videos under the bar aren't copied for this long. */
@@ -542,7 +544,11 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                 sampleSoon();
             }
             // A size or margin changed: the frames after it may still move things.
-            if (relaidOut && !preview) forceFrames(WAKE_FRAMES);
+            if (!preview) {
+                if (relaidOut) relaidStreak++;
+                else relaidStreak = 0;
+                if (relaidOut && relaidStreak <= MAX_RELAID_STREAK) forceFrames(WAKE_FRAMES);
+            }
         } catch (Throwable t) {
             failed = true;
             bar.getViewTreeObserver().removeOnPreDrawListener(this);
@@ -558,7 +564,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         // new layout is in. The cap keeps a fight with Instagram from stalling drawing.
         // A preview has no video to blank: it draws every frame, which keeps a slider being
         // dragged in step with the finger.
-        if (relaidOut && !preview && skippedFrames < MAX_SKIPPED_FRAMES) {
+        if (relaidOut && !preview && relaidStreak <= MAX_RELAID_STREAK && skippedFrames < MAX_SKIPPED_FRAMES) {
             skippedFrames++;
             return false;
         }
