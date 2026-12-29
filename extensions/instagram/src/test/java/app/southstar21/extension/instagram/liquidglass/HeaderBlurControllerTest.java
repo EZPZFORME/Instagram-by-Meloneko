@@ -46,7 +46,7 @@ public class HeaderBlurControllerTest {
         list.setPadding(0, 0, 0, 0);
         assertTrue((Boolean) apply.invoke(shift, 99));
         list.setPadding(0, 0, 0, 0);
-        assertFalse((Boolean) apply.invoke(shift, 99));
+        assertTrue((Boolean) apply.invoke(shift, 99));
         assertEquals(0, lp.topMargin);
         assertEquals(0, list.getPaddingTop());
 
@@ -77,9 +77,12 @@ public class HeaderBlurControllerTest {
         lp.topMargin = 0;
         assertTrue((Boolean) apply.invoke(shift, 99));
         lp.topMargin = 0;
-        assertFalse((Boolean) apply.invoke(shift, 99));
+        assertTrue((Boolean) apply.invoke(shift, 99));
         assertEquals(0, lp.topMargin);
         assertEquals(0, list.getPaddingTop());
+
+        assertFalse((Boolean) apply.invoke(shift, 99));
+        assertEquals(0, lp.topMargin);
     }
 
     @Test

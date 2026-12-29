@@ -185,7 +185,7 @@ final class HeaderBlurController {
         private int revertStreak;
         private boolean backedOff;
         private int backedOffInset = Integer.MIN_VALUE;
-        private View.OnLayoutChangeListener pendingKeep;
+        private WeakReference<View.OnLayoutChangeListener> pendingKeep;
 
         TopShift(View container, View list) {
             this.container = new WeakReference<>(container);
@@ -236,13 +236,16 @@ final class HeaderBlurController {
                 revertStreak++;
                 if (revertStreak >= MAX_CONSECUTIVE_REVERTS) {
                     clearPendingKeep(l);
+                    boolean rolledBack = false;
                     // Only roll back the side that still holds our value; leave Instagram's alone.
                     if (curMargin == appliedMargin && curMargin != baseMargin) {
                         lp.topMargin = baseMargin;
                         c.setLayoutParams(lp);
+                        rolledBack = true;
                     }
                     if (oldPadding == appliedPadding && oldPadding != basePadding) {
                         l.setPadding(l.getPaddingLeft(), basePadding, l.getPaddingRight(), l.getPaddingBottom());
+                        rolledBack = true;
                     }
                     appliedMargin = Integer.MIN_VALUE;
                     appliedPadding = Integer.MIN_VALUE;
@@ -250,7 +253,7 @@ final class HeaderBlurController {
                     revertStreak = 0;
                     backedOff = true;
                     backedOffInset = inset;
-                    return false;
+                    return rolledBack;
                 }
             } else {
                 revertStreak = 0;
@@ -284,25 +287,27 @@ final class HeaderBlurController {
         }
 
         private void clearPendingKeep(View list) {
-            if (pendingKeep != null) {
-                list.removeOnLayoutChangeListener(pendingKeep);
-                pendingKeep = null;
+            View.OnLayoutChangeListener listener = pendingKeep != null ? pendingKeep.get() : null;
+            if (listener != null) {
+                list.removeOnLayoutChangeListener(listener);
             }
+            pendingKeep = null;
         }
 
         private void keepInPlace(View list, View anchor, int delta, int targetPadding, boolean wasScrolled) {
             clearPendingKeep(list);
+            final WeakReference<View> anchorRef = new WeakReference<>(anchor);
             final int desiredLocalTop = anchor.getTop() + delta;
             View.OnLayoutChangeListener listener = new View.OnLayoutChangeListener() {
                 @Override
                 public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
                     v.removeOnLayoutChangeListener(this);
-                    if (pendingKeep == this) pendingKeep = null;
+                    if (pendingKeep != null && pendingKeep.get() == this) pendingKeep = null;
                     // Scroll after this layout pass has finished positioning the items.
                     v.post(() -> {
                         if (!v.isAttachedToWindow() || v.getPaddingTop() != targetPadding) return;
-                        View target = anchor;
-                        if (target.getParent() != v) {
+                        View target = anchorRef.get();
+                        if (target == null || target.getParent() != v) {
                             // Story return / adapter updates can replace item 0 while starting at top.
                             if (wasScrolled || !(v instanceof ViewGroup) || ((ViewGroup) v).getChildCount() == 0) {
                                 return;
@@ -314,7 +319,7 @@ final class HeaderBlurController {
                     });
                 }
             };
-            pendingKeep = listener;
+            pendingKeep = new WeakReference<>(listener);
             list.addOnLayoutChangeListener(listener);
         }
 
@@ -330,7 +335,7 @@ final class HeaderBlurController {
                 public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
                     if (!(v instanceof ViewGroup) || ((ViewGroup) v).getChildCount() == 0) return;
                     v.removeOnLayoutChangeListener(this);
-                    if (pendingKeep == this) pendingKeep = null;
+                    if (pendingKeep != null && pendingKeep.get() == this) pendingKeep = null;
                     v.post(() -> {
                         if (!v.isAttachedToWindow() || v.getPaddingTop() != targetPadding) return;
                         if (!(v instanceof ViewGroup) || ((ViewGroup) v).getChildCount() == 0) return;
@@ -342,7 +347,7 @@ final class HeaderBlurController {
                     });
                 }
             };
-            pendingKeep = listener;
+            pendingKeep = new WeakReference<>(listener);
             list.addOnLayoutChangeListener(listener);
         }
 

@@ -241,7 +241,7 @@ final class HeaderBlurController {
         private int revertStreak;
         private boolean backedOff;
         private int backedOffInset = Integer.MIN_VALUE;
-        private View.OnLayoutChangeListener pendingKeep;
+        private WeakReference<View.OnLayoutChangeListener> pendingKeep;
 
         TopShift(View container, View list) {
             this.container = new WeakReference<>(container);
@@ -287,13 +287,16 @@ final class HeaderBlurController {
                 revertStreak++;
                 if (revertStreak >= MAX_CONSECUTIVE_REVERTS) {
                     clearPendingKeep(l);
+                    boolean rolledBack = false;
                     // Only roll back the side that still holds our value; leave Instagram's alone.
                     if (curMargin == appliedMargin && curMargin != baseMargin) {
                         lp.topMargin = baseMargin;
                         c.setLayoutParams(lp);
+                        rolledBack = true;
                     }
                     if (curPadding == appliedPadding && curPadding != basePadding) {
                         l.setPadding(l.getPaddingLeft(), basePadding, l.getPaddingRight(), l.getPaddingBottom());
+                        rolledBack = true;
                     }
                     appliedMargin = Integer.MIN_VALUE;
                     appliedPadding = Integer.MIN_VALUE;
@@ -301,7 +304,7 @@ final class HeaderBlurController {
                     revertStreak = 0;
                     backedOff = true;
                     backedOffInset = inset;
-                    return false;
+                    return rolledBack;
                 }
             } else {
                 revertStreak = 0;
@@ -328,20 +331,22 @@ final class HeaderBlurController {
         }
 
         private void clearPendingKeep(View list) {
-            if (pendingKeep != null) {
-                list.removeOnLayoutChangeListener(pendingKeep);
-                pendingKeep = null;
+            View.OnLayoutChangeListener listener = pendingKeep != null ? pendingKeep.get() : null;
+            if (listener != null) {
+                list.removeOnLayoutChangeListener(listener);
             }
+            pendingKeep = null;
         }
 
         private void keepInPlace(View list, View anchor) {
             clearPendingKeep(list);
+            final WeakReference<View> anchorRef = new WeakReference<>(anchor);
             final int before = anchor.getTop() - list.getPaddingTop();
             View.OnLayoutChangeListener listener = new View.OnLayoutChangeListener() {
                 @Override
                 public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
                     v.removeOnLayoutChangeListener(this);
-                    if (pendingKeep == this) pendingKeep = null;
+                    if (pendingKeep != null && pendingKeep.get() == this) pendingKeep = null;
                     // Scroll after this layout pass has finished positioning the items.
                     v.post(() -> {
                         if (!v.isAttachedToWindow() || !(v instanceof ViewGroup)) return;
@@ -350,7 +355,8 @@ final class HeaderBlurController {
                         // the real one. Measure the item that took its place instead, or the feed
                         // comes back scrolled by the inset, a little more after each story (#73).
                         ViewGroup group = (ViewGroup) v;
-                        View item = anchor.getParent() == v ? anchor
+                        View saved = anchorRef.get();
+                        View item = saved != null && saved.getParent() == v ? saved
                                 : group.getChildCount() > 0 ? group.getChildAt(0) : null;
                         if (item == null) return;
                         int drift = item.getTop() - v.getPaddingTop() - before;
@@ -358,7 +364,7 @@ final class HeaderBlurController {
                     });
                 }
             };
-            pendingKeep = listener;
+            pendingKeep = new WeakReference<>(listener);
             list.addOnLayoutChangeListener(listener);
         }
     }

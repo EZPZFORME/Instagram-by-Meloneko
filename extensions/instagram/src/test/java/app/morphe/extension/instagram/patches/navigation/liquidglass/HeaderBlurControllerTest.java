@@ -236,13 +236,13 @@ public class HeaderBlurControllerTest {
         assertEquals(-99, lp.topMargin);
         assertEquals(99, list.getPaddingTop());
 
-        // First two quick reverts retry; third backs off and rolls back our shifted margin.
+        // First two quick reverts retry; third backs off and reports rolling back our shifted margin.
         list.setPadding(0, 0, 0, 0);
         assertTrue((Boolean) apply.invoke(shift, page, 99));
         list.setPadding(0, 0, 0, 0);
         assertTrue((Boolean) apply.invoke(shift, page, 99));
         list.setPadding(0, 0, 0, 0);
-        assertFalse((Boolean) apply.invoke(shift, page, 99));
+        assertTrue((Boolean) apply.invoke(shift, page, 99));
         assertEquals(0, lp.topMargin);
         assertEquals(0, list.getPaddingTop());
 
@@ -277,9 +277,13 @@ public class HeaderBlurControllerTest {
         lp.topMargin = 0;
         assertTrue((Boolean) apply.invoke(shift, page, 99));
         lp.topMargin = 0;
-        assertFalse((Boolean) apply.invoke(shift, page, 99));
+        assertTrue((Boolean) apply.invoke(shift, page, 99));
         assertEquals(0, lp.topMargin);
         assertEquals(0, list.getPaddingTop());
+
+        // Stays backed off for the same inset.
+        assertFalse((Boolean) apply.invoke(shift, page, 99));
+        assertEquals(0, lp.topMargin);
     }
 
     private static Object newTopShift(View container, View list) throws Exception {
