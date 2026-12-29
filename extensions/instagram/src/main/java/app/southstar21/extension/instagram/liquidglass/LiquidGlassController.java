@@ -216,24 +216,39 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         if (window != null && !preview) TouchRouter.install(window, lens);
 
         if (!preview) REAL.add(this);
-        bar.getViewTreeObserver().addOnPreDrawListener(this);
-        if (!preview) bar.getViewTreeObserver().addOnGlobalLayoutListener(gapKeeper);
+        if (bar.isAttachedToWindow()) registerListeners(bar);
         bar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override
             public void onViewAttachedToWindow(View v) {
                 if (failed) return;
-                v.getViewTreeObserver().addOnPreDrawListener(LiquidGlassController.this);
-                if (!preview) v.getViewTreeObserver().addOnGlobalLayoutListener(gapKeeper);
+                registerListeners(v);
             }
 
             @Override
             public void onViewDetachedFromWindow(View v) {
-                v.getViewTreeObserver().removeOnPreDrawListener(LiquidGlassController.this);
-                v.getViewTreeObserver().removeOnGlobalLayoutListener(gapKeeper);
+                unregisterListeners(v);
                 glass.discardRecordings();
             }
         });
         enforce();
+    }
+
+    private void registerListeners(View v) {
+        ViewTreeObserver vto = v.getViewTreeObserver();
+        if (!vto.isAlive()) return;
+        vto.removeOnPreDrawListener(this);
+        vto.addOnPreDrawListener(this);
+        if (!preview) {
+            vto.removeOnGlobalLayoutListener(gapKeeper);
+            vto.addOnGlobalLayoutListener(gapKeeper);
+        }
+    }
+
+    private void unregisterListeners(View v) {
+        ViewTreeObserver vto = v.getViewTreeObserver();
+        if (!vto.isAlive()) return;
+        vto.removeOnPreDrawListener(this);
+        if (!preview) vto.removeOnGlobalLayoutListener(gapKeeper);
     }
 
     /** Layout params matching the bar's position, taller by {@code extraTop} (the lens centers itself). */
@@ -551,7 +566,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
             }
         } catch (Throwable t) {
             failed = true;
-            bar.getViewTreeObserver().removeOnPreDrawListener(this);
+            unregisterListeners(bar);
             Health.report(BAR, t);
             // Hide's status bar sync ran from here: don't leave the status bar hidden.
             try {
