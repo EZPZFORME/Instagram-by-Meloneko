@@ -1815,6 +1815,15 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.storyViewerUiRefresh) {
+            addPreference(
+                    helper.switchPreference(
+                            str("piko_stories_thicker_progress_bar"),
+                            str("piko_stories_thicker_progress_bar_desc"),
+                            Settings.STORIES_THICKER_PROGRESS_BAR
+                    )
+            );
+        }
         if (SettingsStatus.fixStoryPosition) {
             addPreference(
                     helper.switchPreference(
