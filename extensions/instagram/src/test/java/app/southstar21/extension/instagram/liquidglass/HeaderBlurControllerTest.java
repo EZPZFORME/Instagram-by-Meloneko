@@ -182,6 +182,58 @@ public class HeaderBlurControllerTest {
         assertFalse((Boolean) apply.invoke(shift, 99));
     }
 
+    @Test
+    public void blurLpGuardAllowsReachDragAndStopsRevertsAndInsetFlips() throws Exception {
+        Class<?> cls = Class.forName(HeaderBlurController.class.getName() + "$BlurLpGuard");
+        Constructor<?> ctor = cls.getDeclaredConstructor();
+        ctor.setAccessible(true);
+        Method shouldApply = cls.getDeclaredMethod(
+                "shouldApply", int.class, int.class, int.class, int.class, boolean.class, long.class);
+        shouldApply.setAccessible(true);
+
+        // 1. Live Reach drag (even back and forth) never trips backoff.
+        Object reachGuard = ctor.newInstance();
+        int curH = 1, curM = 0;
+        long t = 1000L;
+        int[] heights = {140, 148, 156, 164, 156, 148, 140, 150, 160, 170};
+        for (int h : heights) {
+            t += 16L;
+            assertTrue((Boolean) shouldApply.invoke(reachGuard, curH, curM, h, -99, true, t));
+            curH = h;
+            curM = -99;
+        }
+
+        // 2. External overwrites of previously applied geometry back off at 6 conflicts.
+        Object revertGuard = ctor.newInstance();
+        t = 1000L;
+        assertTrue((Boolean) shouldApply.invoke(revertGuard, 1, 0, 150, -99, true, t));
+        for (int i = 0; i < 5; i++) {
+            t += 16L;
+            assertTrue((Boolean) shouldApply.invoke(revertGuard, 150, 0, 150, -99, true, t));
+        }
+        t += 16L;
+        assertFalse((Boolean) shouldApply.invoke(revertGuard, 150, 0, 150, -99, true, t));
+        assertFalse((Boolean) shouldApply.invoke(revertGuard, 150, 0, 180, -99, true, t + 16L));
+
+        // 3. Rapid inset oscillation (0 <-> -99 with constant height + topMargin span) backs off.
+        Object oscGuard = ctor.newInstance();
+        t = 1000L;
+        int h = 150, m = -99;
+        assertTrue((Boolean) shouldApply.invoke(oscGuard, 1, 0, h, m, true, t));
+        for (int i = 0; i < 6; i++) {
+            t += 16L;
+            int nextM = (m == -99) ? 0 : -99;
+            int nextH = (nextM == -99) ? 150 : 51; // span = height + topMargin == 51
+            assertTrue((Boolean) shouldApply.invoke(oscGuard, h, m, nextH, nextM, true, t));
+            h = nextH;
+            m = nextM;
+        }
+        t += 16L;
+        int flipM = (m == -99) ? 0 : -99;
+        int flipH = (flipM == -99) ? 150 : 51;
+        assertFalse((Boolean) shouldApply.invoke(oscGuard, h, m, flipH, flipM, true, t));
+    }
+
     private static Object newTopShift(View container, View list) throws Exception {
         Class<?> cls = Class.forName(HeaderBlurController.class.getName() + "$TopShift");
         Constructor<?> ctor = cls.getDeclaredConstructor(View.class, View.class);

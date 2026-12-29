@@ -182,9 +182,7 @@ final class HeaderBlurController {
         android.graphics.ColorFilter chevronOwn;
         /** The hairline's alpha before it was hidden (NaN: never hidden). */
         float dividerAlpha = Float.NaN;
-        long lastBlurLpAt;
-        int blurLpStreak;
-        boolean blurLpBackedOff;
+        final BlurLpGuard blurLpGuard = new BlurLpGuard();
 
         Header(View header, View wrapper, FrameLayout page, EdgeBlurView blur, int dividerId, float density,
                 boolean snapshot) {
@@ -644,23 +642,14 @@ final class HeaderBlurController {
         int height = h.blur.thinTop() && tray == 0 ? h.blur.edgeBandPx()
                 : cover + (h.blur.edgeOnly() && tray == 0 ? h.blur.edgeBandPx() : h.blur.extraTop);
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) h.blur.getLayoutParams();
-        if (!h.blurLpBackedOff && ((wrapper.getHeight() > 0 && lp.height != height) || lp.topMargin != -inset)) {
-            long now = SystemClock.uptimeMillis();
-            if (h.lastBlurLpAt > 0L && now - h.lastBlurLpAt <= TopShift.REVERT_WINDOW_MS) {
-                h.blurLpStreak++;
-            } else {
-                h.blurLpStreak = 0;
-            }
-            h.lastBlurLpAt = now;
-            if (h.blurLpStreak >= 6) {
-                h.blurLpBackedOff = true;
-            } else {
-                if (wrapper.getHeight() > 0) lp.height = height;
-                lp.topMargin = -inset;
-                lp.gravity = Gravity.TOP;
-                h.blur.setLayoutParams(lp);
-                relaidOut = true;
-            }
+        int wantHeight = wrapper.getHeight() > 0 ? height : lp.height;
+        if (h.blurLpGuard.shouldApply(lp.height, lp.topMargin, wantHeight, -inset,
+                wrapper.getHeight() > 0, SystemClock.uptimeMillis())) {
+            if (wrapper.getHeight() > 0) lp.height = height;
+            lp.topMargin = -inset;
+            lp.gravity = Gravity.TOP;
+            h.blur.setLayoutParams(lp);
+            relaidOut = true;
         }
 
         h.blur.setExtent(-1);
@@ -2035,6 +2024,48 @@ final class HeaderBlurController {
             if (h != null && d == h.solid) return true;
         }
         return false;
+    }
+
+    /** Guards {@code h.blur}'s layout params against external reverts or rapid inset flips without blocking Reach drags. */
+    private static final class BlurLpGuard {
+        private static final int MAX_CONFLICTS = 6;
+
+        private long lastUpdateAt;
+        private int streak;
+        private boolean backedOff;
+        private int appliedHeight = Integer.MIN_VALUE;
+        private int appliedTopMargin = Integer.MIN_VALUE;
+        private int prevTopMargin = Integer.MIN_VALUE;
+        private int appliedSpan = Integer.MIN_VALUE;
+
+        boolean shouldApply(int curHeight, int curTopMargin, int wantHeight, int wantTopMargin,
+                            boolean hasHeight, long now) {
+            if (backedOff || (curHeight == wantHeight && curTopMargin == wantTopMargin)) return false;
+            boolean hasApplied = appliedTopMargin != Integer.MIN_VALUE;
+            boolean externallyReverted = hasApplied
+                    && (curHeight != appliedHeight || curTopMargin != appliedTopMargin);
+            int wantSpan = wantHeight + wantTopMargin;
+            boolean insetOscillating = hasHeight && hasApplied
+                    && wantTopMargin != appliedTopMargin
+                    && wantTopMargin == prevTopMargin
+                    && wantSpan == appliedSpan;
+            if ((externallyReverted || insetOscillating)
+                    && lastUpdateAt > 0L && now - lastUpdateAt <= TopShift.REVERT_WINDOW_MS) {
+                streak++;
+            } else {
+                streak = 0;
+            }
+            lastUpdateAt = now;
+            if (streak >= MAX_CONFLICTS) {
+                backedOff = true;
+                return false;
+            }
+            prevTopMargin = appliedTopMargin;
+            appliedHeight = wantHeight;
+            appliedTopMargin = wantTopMargin;
+            appliedSpan = hasHeight ? wantSpan : Integer.MIN_VALUE;
+            return true;
+        }
     }
 
     /** setBackground() resets the padding to the drawable's; keep the view's layout. */
