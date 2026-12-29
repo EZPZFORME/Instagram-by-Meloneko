@@ -30,7 +30,7 @@ Instagram patches for [Morphe](https://morphe.software), built on [Piko](https:/
 
 Prebuilt `.mpp` bundles are also available on [GitHub Releases](https://github.com/kuntal-devrat/Melo/releases).
 
-## Included Patches (86)
+## Included Patches (87)
 
 > [!WARNING]
 > **Account safety:** Most patches only run on your device. **`Custom color for Notes text & bubble`** and **`Allow long Instants`** (videos over 6.5s) send non-standard data to Instagram's servers, which carries a higher risk of account restrictions. Both ask for confirmation in settings first. Test them on a secondary account if you're unsure.
@@ -75,7 +75,7 @@ Prebuilt `.mpp` bundles are also available on [GitHub Releases](https://github.c
 | `Fix story position` | Removes doubled top status-bar offset in modal stories | On | [SaintMusa](https://github.com/SaintMusa) ([piko#2438](https://github.com/crimera/piko/pull/2438)) |
 | `Focus Lock` | Locks Reels/Explore blocking for a selected duration | On | Piko |
 | `Friendship status indicator` | Shows follow-back indicators on profiles and lists | On | Piko |
-| `Glass navigation bar` | Replaces the bottom tab bar with an iOS 26 Liquid Glass pill (live blur, edge refraction, glide gestures, header blur, experimental Story/DM/Search/header/dialog glass & ambient glow, 120 FPS glass comments & share sheets, and solid/legacy fallback; toggle off by default in Appearance) | On | [southstar21](https://github.com/southstar21dev/southstar21-patches) + [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) + Meloneko |
+| `Glass navigation bar` | Replaces the bottom tab bar with an iOS 26 Liquid Glass pill powered by Glass Garage & Glass Studio (Droplet style, live blur, edge refraction, glide gestures, header blur, Bottom edge blur toggle, Reels seekbar placement), plus a grouped Meloneko Glass extras panel (Share menu, Comments with ambient light & deep blur, 3-line/generic & modal sheets, DM thread, Story bar, secondary headers, and feed pills; toggle off by default in Appearance) | On | [southstar21](https://github.com/southstar21dev/southstar21-patches) + [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) + Meloneko |
 | `Hidden chats` | Moves selected DM threads into a separate inbox | On | Piko |
 | `Hide Reels comment bar` | Hides the comment bar at the bottom of Reels | On | Piko |
 | `Hide Reels follow button` | Hides the follow button on Reels | On | Piko |
@@ -107,7 +107,7 @@ Prebuilt `.mpp` bundles are also available on [GitHub Releases](https://github.c
 | `Recommended flags` | Curated MobileConfig flag presets | On | Piko |
 | `Remove empty bottom space` | Removes extra bottom padding under the navigation bar | On | Piko |
 | `Resume Reels after scrolling` | Resumes Reels playback positions after scrolling back | On | Piko |
-| `Rounded media corners in feed, story and reels` | Rounds feed, story, and reel media corners (following video bounds on letterboxed Reels) and optionally enables carousel peek (toggles off by default in Story, Posts, and Reels) | On | [vippium](https://github.com/vippium) ([piko#2432](https://github.com/crimera/piko/pull/2432)) + [HushGram](https://github.com/SysAdminDoc/HushGram) |
+| `Rounded media corners in feed, story and reels` | Rounds feed, story, and reel media corners with **Less Rounded**, **Medium**, and **High** (`16` / `24` / `30 dp`) presets (following video bounds on letterboxed Reels) and optional carousel peek (toggles off by default in Story, Posts, and Reels) | On | [vippium](https://github.com/vippium) ([piko#2432](https://github.com/crimera/piko/pull/2432)) + [HushGram](https://github.com/SysAdminDoc/HushGram) |
 | `Sanitize share links` | Removes tracking parameters from shared URLs | On | Piko |
 | `Save chat photos and videos` | Adds native Save to long-press menu on plain gallery photos and videos in DMs (toggle off by default in Downloads) | On | [jizzy002](https://github.com/jizzy002) ([HushGram#1040](https://github.com/SysAdminDoc/HushGram/pull/1040)) |
 | `Save Instants` | Archives viewed Instants locally | On | Piko |
