@@ -65,7 +65,20 @@ public final class StoryViewerUiRefresh {
                 @Override public void onActivityPaused(Activity activity) {}
                 @Override public void onActivityStopped(Activity activity) {}
                 @Override public void onActivitySaveInstanceState(Activity activity, android.os.Bundle outState) {}
-                @Override public void onActivityDestroyed(Activity activity) {}
+
+                @Override
+                public void onActivityDestroyed(Activity activity) {
+                    Watcher watcher = watchers.remove(activity);
+                    if (watcher == null) return;
+                    try {
+                        View decor = activity.getWindow() != null
+                                ? activity.getWindow().getDecorView() : null;
+                        if (decor != null) {
+                            decor.getViewTreeObserver().removeOnPreDrawListener(watcher);
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
             });
         } catch (Throwable ignored) {
         }
@@ -119,6 +132,7 @@ public final class StoryViewerUiRefresh {
             }
             if (group.getClipChildren()) group.setClipChildren(false);
             if (group.getClipToPadding()) group.setClipToPadding(false);
+            if (group.getId() == android.R.id.content) break;
         }
     }
 
@@ -151,7 +165,7 @@ public final class StoryViewerUiRefresh {
             if (activity == null || decor == null || activity.isDestroyed()) return true;
             try {
                 if (SharedPref.getBooleanPref(Settings.STORIES_THICKER_PROGRESS_BAR)) {
-                    findProgressBar(decor, 0);
+                    findProgressBar(activity);
                 }
                 updateProgressBars();
             } catch (Throwable ignored) {
@@ -159,23 +173,20 @@ public final class StoryViewerUiRefresh {
             return true;
         }
 
-        private void findProgressBar(View view, int depth) {
-            if (view == null || depth > 40 || view.getVisibility() != View.VISIBLE) return;
-            if (view.getId() == headerContainerId && view instanceof ViewGroup) {
-                ViewGroup header = (ViewGroup) view;
-                for (int i = 0, n = header.getChildCount(); i < n; i++) {
-                    View child = header.getChildAt(i);
-                    if (child == null || !child.getClass().getName().contains("ComposeView")) continue;
-                    int h = child.getHeight();
-                    if (h > 0 && h <= 24 && child.getWidth() > 400) {
-                        progressBars.put(child, Boolean.TRUE);
-                    }
-                }
-            }
-            if (view instanceof ViewGroup) {
-                ViewGroup group = (ViewGroup) view;
-                for (int i = 0, n = group.getChildCount(); i < n; i++) {
-                    findProgressBar(group.getChildAt(i), depth + 1);
+        private void findProgressBar(Activity activity) {
+            if (headerContainerId == 0) return;
+            View header = activity.findViewById(headerContainerId);
+            if (!(header instanceof ViewGroup) || header.getVisibility() != View.VISIBLE) return;
+            ViewGroup group = (ViewGroup) header;
+            float density = activity.getResources().getDisplayMetrics().density;
+            int maxHeight = Math.round(24f * density);
+            int minWidth = Math.round(200f * density);
+            for (int i = 0, n = group.getChildCount(); i < n; i++) {
+                View child = group.getChildAt(i);
+                if (child == null || !child.getClass().getName().contains("ComposeView")) continue;
+                int h = child.getHeight();
+                if (h > 0 && h <= maxHeight && child.getWidth() >= minWidth) {
+                    progressBars.put(child, Boolean.TRUE);
                 }
             }
         }
